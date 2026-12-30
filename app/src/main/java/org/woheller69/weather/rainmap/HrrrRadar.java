@@ -22,7 +22,7 @@ import java.util.TimeZone;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 /**
- * Hourly radar images simulated by the US weather model HRRR (3 km) for the part of a {@link RainRegion} covered by it.
+ * Hourly radar images with rain and snow simulated by the US weather model HRRR (3 km) for the part of a {@link RainRegion} covered by it.
  * They reach up to 18 hours after the start of the model run, which is 1-2 hours old when it becomes available.
  * Free service of the Iowa Environmental Mesonet: https://mesonet.agron.iastate.edu/GIS/model.phtml
  * New connections to this server can take many seconds, so everything is loaded one by one using the same connection.
@@ -154,15 +154,15 @@ class HrrrRadar {
         double y = RainRegion.toMercator(region.lat);
         double x = region.lon - shift;
         double scale = Math.min(1 / RESOLUTION, MAX_PIXELS / Math.max(right - left, top - bottom));
-        return SERVER + String.format(Locale.US, "cgi-bin/wms/hrrr/refd.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap"
-                        + "&LAYERS=refd_%04d&STYLES=&SRS=EPSG:3857&BBOX=%.0f,%.0f,%.0f,%.0f&WIDTH=%d&HEIGHT=%d&FORMAT=image/png&TRANSPARENT=TRUE",
+        return SERVER + String.format(Locale.US, "cgi-bin/wms/hrrr/refp.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap"
+                        + "&LAYERS=refp_%04d&STYLES=&SRS=EPSG:3857&BBOX=%.0f,%.0f,%.0f,%.0f&WIDTH=%d&HEIGHT=%d&FORMAT=image/png&TRANSPARENT=TRUE",
                 minute, (x + left) * METERS_PER_DEGREE, (y + bottom) * METERS_PER_DEGREE,
                 (x + right) * METERS_PER_DEGREE, (y + top) * METERS_PER_DEGREE,
                 Math.max(1, Math.round((right - left) * scale)), Math.max(1, Math.round((top - bottom) * scale)));
     }
 
     private static long getTime(int minute, String name) throws IOException, JSONException {
-        String json = new String(HttpDownload.get(SERVER + String.format(Locale.US, "data/gis/images/4326/hrrr/refd_%04d.json", minute)), "UTF-8");
+        String json = new String(HttpDownload.get(SERVER + String.format(Locale.US, "data/gis/images/4326/hrrr/refp_%04d.json", minute)), "UTF-8");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         try {

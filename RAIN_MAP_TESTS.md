@@ -1,6 +1,6 @@
 # Rain map: edge cases
 
-**A** = automated on a phone (`RainMapTest`), **U** = automated logic test (`RainRegionTest`, `HrrrRadarTest`, `RadarMotionTest`), **M** = check by hand
+**A** = automated on a phone (`RainMapTest`), **U** = automated logic test (`RainRegionTest`, `HrrrRadarTest`, `RadarMotionTest`, `PrecipitationColorsTest`), **M** = check by hand
 
 | | Case | Expected |
 |---|---|---|
@@ -24,6 +24,12 @@
 | U | Date line (Fiji, Samoa), far north and south, equator | Valid coordinates, full coverage |
 | M | First city with GPS before a position is found | No download for 0/0 |
 | M | Switch cities while rain is loading | Rain of the other city is never shown |
+| | **Snow** | |
+| U | Colors of live radar converted to the common colors | Rain and snow keep type, strength and transparency |
+| M | City with snow | Light blue area with its own scale in the meteograph, flake and mm of new snow in the hourly strip |
+| M | Hour with rain and snow | Both amounts are shown |
+| M | Snow in live radar, simulated radar and forecast | Blue, rain is green to red |
+| M | Update from a version without snow data | No crash, snow appears after the next weather update |
 | | **Network** | |
 | M | Offline start with and without saved forecast | Saved rain, or "no rain data"; no crash |
 | M | Offline, zoom out, back online | Loads by itself within a minute |

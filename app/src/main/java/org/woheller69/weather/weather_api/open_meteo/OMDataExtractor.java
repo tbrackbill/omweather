@@ -163,6 +163,13 @@ public class OMDataExtractor implements IDataExtractor {
                 } else {
                     if (precipitationArray != null && !precipitationArray.isNull(i)) hourlyForecast.setPrecipitation((float) precipitationArray.getDouble(i));
                 }
+                if (snowfallArray != null && !snowfallArray.isNull(i)) {
+                    float snowfall = (float) snowfallArray.getDouble(i) * 10;  //cm to mm
+                    float snowPart = prefManager.getBoolean("pref_snow", false) ? snowfall : snowfall / HourlyForecast.SNOW_PER_WATER;
+                    float rain = hourlyForecast.getPrecipitation() - snowPart;
+                    hourlyForecast.setSnowfall(snowfall);
+                    hourlyForecast.setRain(rain < 0.05f ? 0 : rain);  //ignore rounding errors
+                }
                 if (windSpeedArray != null && !windSpeedArray.isNull(i)) hourlyForecast.setWindSpeed((float) windSpeedArray.getDouble(i));
                 if (windDirArray != null && !windDirArray.isNull(i)) hourlyForecast.setWindDirection((float) windDirArray.getDouble(i));
                 if (uvIndexArray != null && !uvIndexArray.isNull(i)) hourlyForecast.setUvIndex((float)uvIndexArray.getDouble(i));

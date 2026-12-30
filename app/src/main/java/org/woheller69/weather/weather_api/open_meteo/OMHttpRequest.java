@@ -39,7 +39,7 @@ public class OMHttpRequest {
             );
         } else {
             return String.format(
-                    "%sforecast?latitude=%s&longitude=%s&forecast_days=%s&hourly=%s,%srelative_humidity_2m,precipitation,weather_code,%swind_speed_10m,wind_direction_10m,cloud_cover&minutely_15=%s,precipitation,weather_code,wind_speed_10m&forecast_minutely_15=60&daily=weather_code,%s,%s,sunrise,sunset,uv_index_max,precipitation_sum,wind_speed_10m_max,sunshine_duration&current_weather=true&wind_speed_unit=ms&timeformat=unixtime&timezone=auto",
+                    "%sforecast?latitude=%s&longitude=%s&forecast_days=%s&hourly=%s,%srelative_humidity_2m,precipitation,snowfall,weather_code,%swind_speed_10m,wind_direction_10m,cloud_cover&minutely_15=%s,precipitation,weather_code,wind_speed_10m&forecast_minutely_15=60&daily=weather_code,%s,%s,sunrise,sunset,uv_index_max,precipitation_sum,wind_speed_10m_max,sunshine_duration&current_weather=true&wind_speed_unit=ms&timeformat=unixtime&timezone=auto",
                     BuildConfig.BASE_URL,
                     lat,
                     lon,
