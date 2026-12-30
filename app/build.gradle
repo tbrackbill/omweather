@@ -21,8 +21,8 @@ android {
         minSdk 21
         targetSdk 35
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        versionCode 57
-        versionName "4.6.11"
+        versionCode 58
+        versionName "4.6.12"
 
         buildConfigField "String", "BASE_URL", "\"https://api.open-meteo.com/v1/\""
         buildConfigField "String", "GITHUB_URL","\"https://github.com/woheller69/omweather/\""
