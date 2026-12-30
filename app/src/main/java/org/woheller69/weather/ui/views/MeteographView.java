@@ -5,7 +5,9 @@ import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Picture;
 import android.graphics.RectF;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -91,6 +93,9 @@ public class MeteographView extends View {
 
     private float mZoom = 1f;
     private float mPanFrac = 0f;
+    private long mCursorTime = 0;
+    private Picture mChart;  // recorded plot, so moving the time bar does not redraw everything
+    private final TimeLine cursorLine = new TimeLine(getContext());
     private ScaleGestureDetector mScaleDetector;
     private float mLastTouchX;
     private final RectF mResetBounds = new RectF();
@@ -200,6 +205,40 @@ public class MeteographView extends View {
         invalidate();
     }
 
+    /** Moves the vertical time bar. If zoomed in, the plot follows the bar. */
+    public void setCursorTime(long time) {
+        mCursorTime = time;
+        float frac = cursorFrac();
+        if (!Float.isNaN(frac) && (frac < mPanFrac || frac > mPanFrac + 1f / mZoom)) {
+            mPanFrac = frac - 0.5f / mZoom;
+            clampPan();
+            invalidate();
+        } else {
+            super.invalidate();  // keep recorded plot
+        }
+    }
+
+    /** Something other than the time bar has changed */
+    @Override
+    public void invalidate() {
+        mChart = null;
+        super.invalidate();
+    }
+
+    private float cursorFrac() {
+        if (mCursorTime == 0 || plotForecasts == null || plotForecasts.size() < 2) return Float.NaN;
+        long first = plotForecasts.get(0).getForecastTime();
+        long last  = plotForecasts.get(plotForecasts.size() - 1).getForecastTime();
+        return Math.max(0f, Math.min(1f, (mCursorTime - first) / (float) (last - first)));
+    }
+
+    private void drawCursor(Canvas canvas) {
+        float frac = cursorFrac();
+        if (Float.isNaN(frac)) return;
+        float x = plotLeft + (frac - mPanFrac) * mZoom * (plotRight - plotLeft);
+        cursorLine.draw(canvas, x, p1Top, p2Bot);
+    }
+
     private void prepareData() {
         if (allForecasts == null || allForecasts.isEmpty()) return;
         long cutoff = System.currentTimeMillis() - 60L * 60 * 1000;
@@ -226,6 +265,7 @@ public class MeteographView extends View {
         float band = 17f * dp;
         plotLeft  = 0f;
         plotRight = w;
+        mChart = null;
         float usableH = h - band;
         p1Top = 0f;
         p1Bot = usableH * 0.52f;
@@ -237,6 +277,22 @@ public class MeteographView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (plotForecasts == null || plotForecasts.isEmpty()) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {  // cannot draw a Picture with hardware acceleration
+            drawChart(canvas);
+        } else {
+            if (mChart == null) {
+                Picture chart = new Picture();
+                drawChart(chart.beginRecording(getWidth(), getHeight()));
+                chart.endRecording();
+                mChart = chart;
+            }
+            canvas.drawPicture(mChart);
+        }
+        drawCursor(canvas);
+        if (mZoom > 1.01f) drawResetBox(canvas);
+    }
+
+    private void drawChart(Canvas canvas) {
         int N = plotForecasts.size();
         float[] xs = new float[N];
         float viewW = plotRight - plotLeft;
@@ -253,7 +309,6 @@ public class MeteographView extends View {
         drawPanel1Labels(canvas);
         drawPanel2Labels(canvas);
         drawPanel2Legend(canvas);
-        if (mZoom > 1.01f) drawResetBox(canvas);
     }
 
     @Override

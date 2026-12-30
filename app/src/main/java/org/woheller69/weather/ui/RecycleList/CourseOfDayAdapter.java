@@ -37,6 +37,9 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
     private RecyclerView recyclerView;
     private RecyclerView weekRecyclerView;
     private Date courseOfDayHeaderDate;
+    private CurrentWeatherData currentWeather;
+    private float latitude;
+    private long scrubTime = 0;  //local time selected on the rain map, 0 if header follows the first visible item
 
     public CourseOfDayAdapter(List<HourlyForecast> courseOfDayList, Context context, TextView recyclerViewHeader, RecyclerView recyclerView) {
         this.context = context;
@@ -44,8 +47,17 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
         this.recyclerViewHeader=recyclerViewHeader;
         this.recyclerView=recyclerView;
         if (courseOfDayList!=null &&courseOfDayList.size()!=0 && courseOfDayList.get(0)!=null) {
-            this.courseOfDayHeaderDate = new Date(courseOfDayList.get(0).getLocalForecastTime(context));
+            //read once, database access while binding is too slow for smooth scrolling
+            SQLiteHelper dbHelper = SQLiteHelper.getInstance(context);
+            int cityId = courseOfDayList.get(0).getCity_id();
+            this.currentWeather = dbHelper.getCurrentWeatherByCityId(cityId);
+            this.latitude = dbHelper.getCityToWatch(cityId).getLatitude();
+            this.courseOfDayHeaderDate = new Date(getLocalTime(0));
         }else this.courseOfDayHeaderDate=new Date();  //fallback if no data available
+    }
+
+    private long getLocalTime(int position) {
+        return courseOfDayList.get(position).getForecastTime() + currentWeather.getTimeZoneSeconds() * 1000L;
     }
 
     public void setWeekRecyclerView(RecyclerView weekRecyclerView){
@@ -63,16 +75,13 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
 
     @Override
     public void onBindViewHolder(CourseOfDayViewHolder holder, int position) {
-        SQLiteHelper dbHelper = SQLiteHelper.getInstance(context);
-        CurrentWeatherData currentWeather = dbHelper.getCurrentWeatherByCityId(courseOfDayList.get(position).getCity_id());
-
         Calendar forecastTime = Calendar.getInstance();
         forecastTime.setTimeZone(TimeZone.getTimeZone("GMT"));
-        forecastTime.setTimeInMillis(courseOfDayList.get(position).getLocalForecastTime(context));
+        forecastTime.setTimeInMillis(getLocalTime(position));
 
         boolean isDay;
         if ((currentWeather.getTimeSunrise() - currentWeather.getTimeSunset()) % 86400 == 0){
-            if ((dbHelper.getCityToWatch(courseOfDayList.get(position).getCity_id()).getLatitude())>0){  //northern hemisphere
+            if (latitude>0){  //northern hemisphere
                 isDay= forecastTime.get(Calendar.DAY_OF_YEAR) >= 80 && forecastTime.get(Calendar.DAY_OF_YEAR) <= 265;  //from March 21 to September 22 (incl)
             }else{ //southern hemisphere
                 isDay= forecastTime.get(Calendar.DAY_OF_YEAR) < 80 || forecastTime.get(Calendar.DAY_OF_YEAR) > 265;
@@ -93,9 +102,9 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
 
             isDay = forecastTime.after(sunRiseTime) && forecastTime.before(sunSetTime);
         }
-        holder.time.setText(StringFormatUtils.formatTimeWithoutZone(context, courseOfDayList.get(position).getLocalForecastTime(context)));
+        holder.time.setText(StringFormatUtils.formatTimeWithoutZone(context, getLocalTime(position)));
 
-        updateRecyclerViewHeader();  //update header according to date in first visible item on the left
+        if (scrubTime == 0) updateRecyclerViewHeader();  //update header according to date in first visible item on the left
 
         holder.windicon.setImageResource(StringFormatUtils.colorWindSpeedWidget(courseOfDayList.get(position).getWindSpeed()));
         setIcon(courseOfDayList.get(position).getWeatherID(), holder.weather, isDay);
@@ -130,19 +139,25 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
             holder.precipitation.setText(StringFormatUtils.formatPrecipitation(context, courseOfDayList.get(position).getPrecipitation()));
     }
 
-    //update header according to date in first visible item on the left of recyclerview
+    public void setScrubTime(long localTime) {
+        scrubTime = localTime;
+        updateRecyclerViewHeader();
+    }
+
+    //update header according to time selected on the rain map or date in first visible item on the left of recyclerview
     private void updateRecyclerViewHeader() {
         RecyclerView.LayoutManager manager = recyclerView.getLayoutManager();
         LinearLayoutManager llm = (LinearLayoutManager) manager;
         assert llm != null;
         int visiblePosition = llm.findFirstVisibleItemPosition();
-        if (visiblePosition>-1) {
+        if (scrubTime != 0 || visiblePosition>-1) {
+            long headerDate = scrubTime != 0 ? scrubTime : getLocalTime(visiblePosition);
             Calendar HeaderTime = Calendar.getInstance();
             HeaderTime.setTimeZone(TimeZone.getTimeZone("GMT"));
-            HeaderTime.setTimeInMillis(courseOfDayList.get(visiblePosition).getLocalForecastTime(context));
+            HeaderTime.setTimeInMillis(headerDate);
             int headerday = HeaderTime.get(Calendar.DAY_OF_WEEK);
             headerday = StringFormatUtils.getDayLong(headerday);
-            recyclerViewHeader.setText(context.getResources().getString(headerday) + " (" + StringFormatUtils.formatDate(courseOfDayList.get(visiblePosition).getLocalForecastTime(context)) + ")");
+            recyclerViewHeader.setText(context.getResources().getString(headerday) + " (" + StringFormatUtils.formatDate(headerDate) + ")");
 
             courseOfDayHeaderDate=HeaderTime.getTime();
 

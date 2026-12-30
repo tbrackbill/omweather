@@ -38,6 +38,7 @@ import org.woheller69.weather.activities.NavigationActivity;
 import org.woheller69.weather.database.CityToWatch;
 import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.database.SQLiteHelper;
+import org.woheller69.weather.http.ApiLimit;
 import org.woheller69.weather.ui.Help.StringFormatUtils;
 import org.woheller69.weather.weather_api.IHttpRequestForWeatherAPI;
 import org.woheller69.weather.weather_api.open_meteo.OMHttpRequestForWeatherAPI;
@@ -158,6 +159,7 @@ public class UpdateDataService extends JobIntentService {
                                         error1 -> {
                                             // Handle the error
                                             Log.d("DownloadRadarTile:", error1.toString()+" "+radarUrl);
+                                            ApiLimit.report(ApiLimit.Service.RAINVIEWER, error1);
                                         });
                                 imageRequest.setRetryPolicy(
                                         new DefaultRetryPolicy(
@@ -177,6 +179,7 @@ public class UpdateDataService extends JobIntentService {
                 error -> {
                     // Handle the error
                     Log.d("DownloadRadarJSON:", error.toString());
+                    ApiLimit.report(ApiLimit.Service.RAINVIEWER, error);
                 });
         jsonRequest.setRetryPolicy(
                 new DefaultRetryPolicy(
