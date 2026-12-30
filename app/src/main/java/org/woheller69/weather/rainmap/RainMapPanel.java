@@ -30,7 +30,6 @@ import org.json.JSONObject;
 import org.osmdroid.events.MapListener;
 import org.osmdroid.events.ScrollEvent;
 import org.osmdroid.events.ZoomEvent;
-import org.osmdroid.tileprovider.MapTileProviderBasic;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.api.IGeoPoint;
@@ -43,6 +42,8 @@ import org.woheller69.weather.R;
 import org.woheller69.weather.activities.RainViewerActivity;
 import org.woheller69.weather.database.CityToWatch;
 import org.woheller69.weather.database.SQLiteHelper;
+import org.woheller69.weather.http.ApiLimit;
+import org.woheller69.weather.http.MapTiles;
 import org.woheller69.weather.ui.Help.StringFormatUtils;
 
 import java.io.IOException;
@@ -104,7 +105,7 @@ public class RainMapPanel extends FrameLayout {
         findViewById(R.id.rain_map_now).setOnClickListener(v -> ScrubTime.reset());
 
         map.setDestroyMode(false);  // the pager detaches and re-attaches its pages, see onDestroy()
-        map.setTileSource(TileSourceFactory.MAPNIK);
+        map.setTileProvider(new MapTiles(context, TileSourceFactory.MAPNIK));
         map.setTilesScaledToDpi(true);
         map.setMultiTouchControls(true);
         map.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
@@ -231,14 +232,15 @@ public class RainMapPanel extends FrameLayout {
                 },
                 error -> {
                     Log.d("RainMap", "Radar failed: " + error);
+                    ApiLimit.report(ApiLimit.Service.RAINVIEWER, error);
                     radarRequested = 0;
                 }));
     }
 
     private void showRadar(String url, long time) {
         if (destroyed) return;
-        MapTileProviderBasic provider = new MapTileProviderBasic(getContext().getApplicationContext());
-        provider.setTileSource(new XYTileSource("R" + time, 1, RADAR_MAX_ZOOM, 256, "/2/1_1.png", new String[]{url + "/256/"}));
+        MapTiles provider = new MapTiles(getContext(),
+                new XYTileSource("R" + time, 1, RADAR_MAX_ZOOM, 256, "/2/1_1.png", new String[]{url + "/256/"}));
         provider.getTileRequestCompleteHandlers().add(map.getTileRequestCompleteHandler());
         TilesOverlay overlay = new TilesOverlay(provider, getContext());
         overlay.setLoadingBackgroundColor(Color.TRANSPARENT);
@@ -311,11 +313,13 @@ public class RainMapPanel extends FrameLayout {
                 }
             } catch (IOException | JSONException e) {
                 Log.d("RainMap", "HRRR failed: " + e);
+                ApiLimit.report(ApiLimit.Service.IEM, e);
                 handler.post(() -> {
                     if (hrrrLoading != radar) return;
                     hrrrLoading = null;
-                    hrrrRetryAt = System.currentTimeMillis() + HRRR_RETRY_TIME;
-                    handler.postDelayed(viewListener, HRRR_RETRY_TIME);
+                    long delay = ApiLimit.getRetryDelay(ApiLimit.Service.IEM, HRRR_RETRY_TIME);
+                    hrrrRetryAt = System.currentTimeMillis() + delay;
+                    handler.postDelayed(viewListener, delay);
                 });
             }
         });
@@ -359,6 +363,7 @@ public class RainMapPanel extends FrameLayout {
                 handler.post(() -> onLoaded(requestKey, fresh, true));
             } catch (IOException | JSONException e) {
                 Log.d("RainMap", "Download failed: " + e);
+                ApiLimit.report(ApiLimit.Service.OPEN_METEO, e);
                 handler.post(() -> onFailed(requestKey));
             }
         });
@@ -381,7 +386,7 @@ public class RainMapPanel extends FrameLayout {
         loadingKey = "";
         failures++;
         showTime();
-        viewChanged(failures == 1 ? FIRST_RETRY_TIME : RETRY_TIME);
+        viewChanged(ApiLimit.getRetryDelay(ApiLimit.Service.OPEN_METEO, failures == 1 ? FIRST_RETRY_TIME : RETRY_TIME));
     }
 
     private void showTime() {

@@ -138,4 +138,16 @@
     <string name="rain_map_unavailable">no rain data</string>
     <string name="rain_map_now">Back to current time</string>
     <string name="rain_map_radar">Radar</string>
+    <string name="api_limit_title">%s: request limit reached</string>
+    <string name="api_limit_blocked_title">%s: access blocked</string>
+    <string name="api_limit_forecast">The weather and rain forecast cannot be updated right now. Saved data is still shown.</string>
+    <string name="api_limit_search">Places cannot be searched right now.</string>
+    <string name="api_limit_radar">The live radar cannot be loaded right now.</string>
+    <string name="api_limit_hrrr">The detailed rain forecast for the US cannot be loaded right now. The coarser forecast is shown instead.</string>
+    <string name="api_limit_map">The background map cannot be loaded right now.</string>
+    <string name="api_limit_minute">Too many requests within one minute. Please try again in a minute.</string>
+    <string name="api_limit_hour">The free limit for this hour is used up. Please try again after %s.</string>
+    <string name="api_limit_day">The free limit for today is used up. Please try again after %s.</string>
+    <string name="api_limit_unknown">Too many requests. Please try again in a few minutes.</string>
+    <string name="api_limit_blocked">The service refuses requests from this app or internet connection. Please try again later.</string>
 </resources>

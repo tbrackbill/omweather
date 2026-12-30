@@ -8,15 +8,13 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.woheller69.weather.BuildConfig;
+import org.woheller69.weather.http.HttpDownload;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -74,7 +72,7 @@ public class RainForecast {
         File file = cacheFile(context, region);
         if (!file.exists()) return null;
         try (InputStream in = new FileInputStream(file)) {
-            return new RainForecast(readAll(in), region, file.lastModified());
+            return new RainForecast(new String(HttpDownload.readAll(in), "UTF-8"), region, file.lastModified());
         } catch (IOException | JSONException e) {
             return null;
         }
@@ -82,22 +80,10 @@ public class RainForecast {
 
     /** Downloads and caches the forecast. Blocking. */
     static RainForecast download(Context context, RainRegion region) throws IOException, JSONException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(buildUrl(context, region)).openConnection();
-        try {
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(15000);
-            connection.setRequestProperty("User-Agent", BuildConfig.APPLICATION_ID + "/" + BuildConfig.VERSION_NAME);
-            if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
-            String json;
-            try (InputStream in = connection.getInputStream()) {
-                json = readAll(in);
-            }
-            RainForecast forecast = new RainForecast(json, region, System.currentTimeMillis());
-            writeCache(cacheFile(context, region), json);
-            return forecast;
-        } finally {
-            connection.disconnect();
-        }
+        String json = new String(HttpDownload.get(buildUrl(context, region)), "UTF-8");
+        RainForecast forecast = new RainForecast(json, region, System.currentTimeMillis());
+        writeCache(cacheFile(context, region), json);
+        return forecast;
     }
 
     static int getDays(Context context) {
@@ -142,13 +128,5 @@ public class RainForecast {
             return;
         }
         if (!temp.renameTo(file)) temp.delete();
-    }
-
-    private static String readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buffer = new byte[16384];
-        int n;
-        while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-        return out.toString("UTF-8");
     }
 }

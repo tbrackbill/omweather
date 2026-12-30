@@ -37,6 +37,7 @@ import org.woheller69.weather.R;
 import org.woheller69.weather.activities.ManageLocationsActivity;
 import org.woheller69.weather.database.City;
 import org.woheller69.weather.database.SQLiteHelper;
+import org.woheller69.weather.http.ApiLimit;
 import org.woheller69.weather.ui.util.geocodingApiCall;
 import org.woheller69.weather.ui.util.AutoSuggestAdapter;
 
@@ -261,6 +262,7 @@ public class AddLocationDialogOmGeocodingAPI extends DialogFragment {
         }, new Response.ErrorListener() {
             @Override
             public void onErrorResponse(VolleyError error) {
+                if (ApiLimit.report(ApiLimit.Service.OPEN_METEO_SEARCH, error)) return;
                 Handler h = new Handler(activity.getMainLooper());
                 h.post(new Runnable() {
                     @Override

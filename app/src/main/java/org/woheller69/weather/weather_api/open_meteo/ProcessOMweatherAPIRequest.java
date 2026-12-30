@@ -20,6 +20,7 @@ import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.database.QuarterHourlyForecast;
 import org.woheller69.weather.database.WeekForecast;
 import org.woheller69.weather.database.SQLiteHelper;
+import org.woheller69.weather.http.ApiLimit;
 import org.woheller69.weather.ui.updater.ViewUpdater;
 import org.woheller69.weather.weather_api.IDataExtractor;
 import org.woheller69.weather.weather_api.IProcessHttpRequest;
@@ -224,6 +225,7 @@ public class ProcessOMweatherAPIRequest implements IProcessHttpRequest {
      */
     @Override
     public void processFailScenario(final VolleyError error) {
+        if (ApiLimit.report(ApiLimit.Service.OPEN_METEO, error)) return;
         Handler h = new Handler(this.context.getMainLooper());
         h.post(new Runnable() {
             @Override

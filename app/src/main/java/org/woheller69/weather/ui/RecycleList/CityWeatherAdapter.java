@@ -39,6 +39,7 @@ import org.woheller69.weather.database.CurrentWeatherData;
 import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.database.QuarterHourlyForecast;
 import org.woheller69.weather.database.SQLiteHelper;
+import org.woheller69.weather.http.ApiLimit;
 import org.woheller69.weather.database.WeekForecast;
 import org.woheller69.weather.preferences.AppPreferencesManager;
 import org.woheller69.weather.ui.Help.StringFormatUtils;
@@ -651,14 +652,14 @@ public class CityWeatherAdapter extends RecyclerView.Adapter<CityWeatherAdapter.
                                     holder.radarTime.setText(sdf.format(new java.util.Date(localMs)));
                                 },
                                 0, 0, ImageView.ScaleType.CENTER_CROP, Bitmap.Config.RGB_565,
-                                error -> Log.d("RadarCard", "img: " + error));
+                                error -> ApiLimit.report(ApiLimit.Service.RAINVIEWER, error));
                         imgReq.setRetryPolicy(new DefaultRetryPolicy(2000, 1, 1f));
                         queue.add(imgReq);
                     } catch (JSONException e) {
                         Log.d("RadarCard", "json: " + e);
                     }
                 },
-                error -> Log.d("RadarCard", "json: " + error));
+                error -> ApiLimit.report(ApiLimit.Service.RAINVIEWER, error));
         jsonReq.setRetryPolicy(new DefaultRetryPolicy(2000, 0, 1f));
         queue.add(jsonReq);
     }

@@ -42,7 +42,6 @@ import com.android.volley.toolbox.Volley;
 import org.osmdroid.events.MapListener;
 import org.osmdroid.events.ScrollEvent;
 import org.osmdroid.events.ZoomEvent;
-import org.osmdroid.tileprovider.MapTileProviderBasic;
 import org.osmdroid.tileprovider.tilesource.ITileSource;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.tileprovider.tilesource.XYTileSource;
@@ -52,6 +51,8 @@ import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 import org.osmdroid.views.overlay.TilesOverlay;
 import org.woheller69.weather.R;
+import org.woheller69.weather.http.ApiLimit;
+import org.woheller69.weather.http.MapTiles;
 import org.woheller69.weather.ui.Help.StringFormatUtils;
 import org.woheller69.weather.ui.util.ThemeUtils;
 import org.woheller69.weather.ui.util.TilesOverlayEntry;
@@ -117,7 +118,7 @@ public class RainViewerActivity extends AppCompatActivity {
         mapView = findViewById(R.id.map);
         mapView2 = findViewById(R.id.map2);
         mapPreload = findViewById(R.id.map_preload);
-        mapPreload.setTileSource(TileSourceFactory.MAPNIK);
+        mapPreload.setTileProvider(new MapTiles(this, TileSourceFactory.MAPNIK));
         mapPreload.setTilesScaledToDpi(true);
 
         Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this));
@@ -125,12 +126,12 @@ public class RainViewerActivity extends AppCompatActivity {
 
         mapView.setMultiTouchControls(true);
         mapView.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.ALWAYS);
-        mapView.setTileSource(TileSourceFactory.MAPNIK);
+        mapView.setTileProvider(new MapTiles(this, TileSourceFactory.MAPNIK));
         mapView.setTilesScaledToDpi(true);
 
         mapView2.setMultiTouchControls(true);
         mapView2.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.ALWAYS);
-        mapView2.setTileSource(TileSourceFactory.MAPNIK);
+        mapView2.setTileProvider(new MapTiles(this, TileSourceFactory.MAPNIK));
         mapView2.setTilesScaledToDpi(true);
 
         if (nightmode) {
@@ -221,9 +222,7 @@ public class RainViewerActivity extends AppCompatActivity {
                         throw new RuntimeException(e);
                     }
                 },
-                error -> {
-                    // Handle the error
-                });
+                error -> ApiLimit.report(ApiLimit.Service.RAINVIEWER, error));
 
         queue.add(request);
 
@@ -364,9 +363,8 @@ public class RainViewerActivity extends AppCompatActivity {
             }
         }
 
-        final MapTileProviderBasic rainViewerTileProvider = new MapTileProviderBasic(this);
         final ITileSource RainViewerTileSource = new XYTileSource("R"+ time, 1, rainViewerMaxZoom, 256, "/2/1_1.png", new String[]{host+radarFrames.getJSONObject(position).getString("path")+"/256/"});
-        rainViewerTileProvider.setTileSource(RainViewerTileSource);
+        final MapTiles rainViewerTileProvider = new MapTiles(this, RainViewerTileSource);
         rainViewerTileProvider.getTileRequestCompleteHandlers().add(mapView.getTileRequestCompleteHandler());
         rainViewerTileProvider.getTileRequestCompleteHandlers().add(mapView2.getTileRequestCompleteHandler());
         final TilesOverlay newOverlay = new TilesOverlay(rainViewerTileProvider, this);

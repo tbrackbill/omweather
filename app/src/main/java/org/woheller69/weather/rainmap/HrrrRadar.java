@@ -8,13 +8,9 @@ import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.woheller69.weather.BuildConfig;
+import org.woheller69.weather.http.HttpDownload;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -108,7 +104,7 @@ class HrrrRadar {
         if (firstRun != lastRun && getTime(minute, "model_forecast_utc") != next) {
             minute = (int) ((next - firstRun) / MINUTE);  // already replaced by the newer run
         }
-        byte[] image = get(imageUrl(minute));
+        byte[] image = HttpDownload.get(imageUrl(minute));
         // errors are reported as text
         if (BitmapFactory.decodeByteArray(image, 0, image.length) == null) throw new IOException("Not an image");
         frames.put(next, image);
@@ -166,7 +162,7 @@ class HrrrRadar {
     }
 
     private static long getTime(int minute, String name) throws IOException, JSONException {
-        String json = new String(get(SERVER + String.format(Locale.US, "data/gis/images/4326/hrrr/refd_%04d.json", minute)), "UTF-8");
+        String json = new String(HttpDownload.get(SERVER + String.format(Locale.US, "data/gis/images/4326/hrrr/refd_%04d.json", minute)), "UTF-8");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         try {
@@ -175,25 +171,6 @@ class HrrrRadar {
             return date.getTime();
         } catch (ParseException e) {
             throw new IOException(e);
-        }
-    }
-
-    /** The connection is not closed, so that it can be used for the next request */
-    private static byte[] get(String url) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setConnectTimeout(20000);  // attempts are often dropped, the system repeats them after 1, 3, 7 and 15 s
-        connection.setReadTimeout(10000);
-        connection.setRequestProperty("User-Agent", BuildConfig.APPLICATION_ID + "/" + BuildConfig.VERSION_NAME);
-        if (connection.getResponseCode() != 200) {
-            connection.disconnect();
-            throw new IOException("HTTP " + connection.getResponseCode());
-        }
-        try (InputStream in = connection.getInputStream()) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[16384];
-            int n;
-            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-            return out.toByteArray();
         }
     }
 }

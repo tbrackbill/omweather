@@ -28,6 +28,9 @@
 | M | Offline start with and without saved forecast | Saved rain, or "no rain data"; no crash |
 | M | Offline, zoom out, back online | Loads by itself within a minute |
 | M | Server error or rate limit (HTTP 503, 429) | Previous rain stays, retries after 5 s, then every minute |
+| U | HTTP 429 with a minute, hour or day limit, 403, other errors | Limit is recognized with the right waiting time, other errors are not |
+| A | Request limit of each service | One popup per service: which one, what is missing, when to try again |
+| A | Limit is reported again, screen is rotated | No second popup within 10 minutes, open popup is still there |
 | M | RainViewer not reachable | Forecast is shown for the current time |
 | M | Background refresh | WiFi only, first city only |
 | | **Simulated radar (HRRR, US only)** | |
