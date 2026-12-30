@@ -1,30 +1,27 @@
 package org.woheller69.weather.rainmap;
 
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.woheller69.weather.R;
 import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.ui.RecycleList.CourseOfDayAdapter;
+import org.woheller69.weather.ui.views.TimeLine;
 
 import java.util.List;
 
 /** Time bar of the hourly strip, keeps the strip scrolled to {@link ScrubTime}. */
 public class HourlyStripCursor extends RecyclerView.ItemDecoration {
     private final RecyclerView strip;
-    private final Paint paint = new Paint();
+    private final TimeLine line;
     private List<HourlyForecast> hours;
 
     public HourlyStripCursor(RecyclerView strip) {
         this.strip = strip;
-        paint.setColor(ContextCompat.getColor(strip.getContext(), R.color.colorPrimaryDark));
-        paint.setStrokeWidth(2 * strip.getResources().getDisplayMetrics().density);
+        line = new TimeLine(strip.getContext());
         strip.addItemDecoration(this);
         strip.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -74,6 +71,6 @@ public class HourlyStripCursor extends RecyclerView.ItemDecoration {
     public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         if (hours == null || hours.isEmpty()) return;
         float x = getX();
-        if (!Float.isNaN(x)) canvas.drawLine(x, 0, x, parent.getHeight(), paint);
+        if (!Float.isNaN(x)) line.draw(canvas, x, 0, parent.getHeight());
     }
 }

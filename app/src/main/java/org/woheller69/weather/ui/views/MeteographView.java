@@ -95,7 +95,7 @@ public class MeteographView extends View {
     private float mPanFrac = 0f;
     private long mCursorTime = 0;
     private Picture mChart;  // recorded plot, so moving the time bar does not redraw everything
-    private final Paint cursorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TimeLine cursorLine = new TimeLine(getContext());
     private ScaleGestureDetector mScaleDetector;
     private float mLastTouchX;
     private final RectF mResetBounds = new RectF();
@@ -173,9 +173,6 @@ public class MeteographView extends View {
         float dash = 4f * dp;
         microTickPaint.setPathEffect(new DashPathEffect(new float[]{dash, dash}, 0));
 
-        cursorPaint.setColor(COLOR_LABEL);
-        cursorPaint.setStrokeWidth(2f * dp);
-
         mResetBgPaint.setColor(0xDDFFFFFF);
         mResetBgPaint.setStyle(Paint.Style.FILL);
         mResetTextPaint.setColor(0xFF1565C0);
@@ -239,7 +236,7 @@ public class MeteographView extends View {
         float frac = cursorFrac();
         if (Float.isNaN(frac)) return;
         float x = plotLeft + (frac - mPanFrac) * mZoom * (plotRight - plotLeft);
-        canvas.drawLine(x, p1Top, x, p2Bot, cursorPaint);
+        cursorLine.draw(canvas, x, p1Top, p2Bot);
     }
 
     private void prepareData() {
