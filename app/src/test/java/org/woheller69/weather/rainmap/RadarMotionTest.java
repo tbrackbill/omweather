@@ -14,7 +14,7 @@ public class RadarMotionTest {
         for (int n = 0; n < 40; n++) {
             int cx = n * 97 % 700 - 100 + dx, cy = n * 61 % 550 - 100 + dy, size = 8 + n % 5 * 5;
             for (int y = Math.max(0, cy - size); y < Math.min(height, cy + size); y++) {
-                for (int x = Math.max(0, cx - size); x < Math.min(width, cx + size); x++) pixels[y * width + x] = 0xFF11D518;
+                for (int x = Math.max(0, cx - size); x < Math.min(width, cx + size); x++) pixels[y * width + x] = 0xFF5AB769;
             }
         }
         return pixels;

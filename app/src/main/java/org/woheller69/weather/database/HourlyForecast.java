@@ -8,6 +8,7 @@ import android.content.Context;
 public class HourlyForecast {
 
     public static final float NO_RAIN_VALUE = 0;
+    public static final float SNOW_PER_WATER = 7;  // mm of snow for 1 mm of water, used by Open-Meteo
     private int id;
     private int city_id;
     private long timestamp;
@@ -21,6 +22,8 @@ public class HourlyForecast {
     private float precipitation;
     private float uvIndex = -1;
     private float cloudCover = -1;
+    private float snowfall = 0;
+    private float rain = -1;
 
 
     public HourlyForecast() {
@@ -156,6 +159,17 @@ public class HourlyForecast {
     }
 
     public float getPrecipitation() { return precipitation; }
+
+    /** Depth of the new snow in mm */
+    public float getSnowfall() { return snowfall; }
+
+    public void setSnowfall(float snowfall) { this.snowfall = snowfall; }
+
+    /** Precipitation in mm without snow */
+    public float getRain() { return rain < 0 ? precipitation : rain; }
+
+    /** -1 if unknown */
+    public void setRain(float rain) { this.rain = rain; }
 
     public void setPrecipitation(float precipitation) { this.precipitation = precipitation; }
 

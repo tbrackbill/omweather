@@ -7,8 +7,6 @@ package org.woheller69.weather.rainmap;
 class RadarMotion {
     static final int COLS = 12;  // mesh cells for drawing
     static final int ROWS = 8;
-    private static final int[] COLORS = {0xC6C9B4, 0xA0A8B4, 0x808CB0, 0x5F73A7, 0x415B9E, 0x518BBB, 0x62BBD8, 0x6FD6E8,
-            0x4BD690, 0x11D518, 0x0EB314, 0x0C9110, 0x09730C, 0x095E09, 0xFFE200, 0xFF8000, 0xFF0000, 0xC00000};  // weak to strong
     private static final int MAX_WIDTH = 125;   // of the reduced images, about 9 km per cell for the default region
     private static final int MAX_SHIFT = 14;    // cells per hour
     private static final int LOCAL_SHIFT = 4;   // allowed difference between a block and the whole image
@@ -29,13 +27,14 @@ class RadarMotion {
             width = Math.max(1, imageWidth / cell);
             height = Math.max(1, imageHeight / cell);
             values = new float[width * height];
+            PrecipitationColors.Strengths strengths = new PrecipitationColors.Strengths();
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
                     int sum = 0, count = 0;
                     for (int v = 0; v < cell; v += 2) {  // every second pixel is enough
                         for (int u = 0; u < cell; u += 2, count++) {
                             int color = pixels[(y * cell + v) * imageWidth + x * cell + u];
-                            if (color != 0) sum += getStrength(color);
+                            if (color != 0) sum += strengths.get(color);
                         }
                     }
                     values[y * width + x] = sum / (float) count;
@@ -58,22 +57,6 @@ class RadarMotion {
             }
         }
         smooth(raw);
-    }
-
-    static int getStrength(int color) {
-        if (color >>> 24 < 128) return 0;
-        int best = 0, bestDistance = Integer.MAX_VALUE;
-        for (int i = 0; i < COLORS.length; i++) {
-            int r = (color >> 16 & 255) - (COLORS[i] >> 16 & 255);
-            int g = (color >> 8 & 255) - (COLORS[i] >> 8 & 255);
-            int b = (color & 255) - (COLORS[i] & 255);
-            int distance = r * r + g * g + b * b;
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = i + 1;
-            }
-        }
-        return best;
     }
 
     /** Best match for a block, prefers shifts close to the given one. Areas without rain keep it. */

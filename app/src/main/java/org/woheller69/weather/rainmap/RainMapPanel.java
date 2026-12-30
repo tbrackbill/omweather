@@ -31,7 +31,6 @@ import org.osmdroid.events.MapListener;
 import org.osmdroid.events.ScrollEvent;
 import org.osmdroid.events.ZoomEvent;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
-import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.api.IGeoPoint;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.util.TileSystem;
@@ -239,8 +238,7 @@ public class RainMapPanel extends FrameLayout {
 
     private void showRadar(String url, long time) {
         if (destroyed) return;
-        MapTiles provider = new MapTiles(getContext(),
-                new XYTileSource("R" + time, 1, RADAR_MAX_ZOOM, 256, "/2/1_1.png", new String[]{url + "/256/"}));
+        MapTiles provider = new MapTiles(getContext(), new RadarTileSource(time, RADAR_MAX_ZOOM, url));
         provider.getTileRequestCompleteHandlers().add(map.getTileRequestCompleteHandler());
         TilesOverlay overlay = new TilesOverlay(provider, getContext());
         overlay.setLoadingBackgroundColor(Color.TRANSPARENT);

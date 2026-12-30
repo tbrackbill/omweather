@@ -13,6 +13,9 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 
+import androidx.core.content.ContextCompat;
+
+import org.woheller69.weather.R;
 import org.woheller69.weather.database.HourlyForecast;
 
 import java.text.SimpleDateFormat;
@@ -29,6 +32,10 @@ public class MeteographView extends View {
     // Rain cap: 0.4 in/hr = 10.16 mm/hr; wind cap: 30 mph = 13.4 m/s
     private static final float RAIN_CAP_MM = 10.16f;
     private static final float WIND_CAP_MS = 13.4f;
+    // Snow depth is much higher than the amount of rain: 0.4, 1, 2, 4 in/hr
+    private static final float[] SNOW_CAPS_MM = {RAIN_CAP_MM, 25.4f, 50.8f, 101.6f};
+    private static final String[] SNOW_CAP_LABELS = {"10mm/h", "25mm/h", "50mm/h", "100mm/h"};
+    private static final String[] SNOW_CAP_LABELS_INCH = {"0.4\"/h", "1\"/h", "2\"/h", "4\"/h"};
 
     // Temperature color thresholds in °C (20/55/60/80/100 °F)
     private static final float T_PURPLE = -6.7f;
@@ -86,6 +93,9 @@ public class MeteographView extends View {
 
     private final Path  sunPath   = new Path();
     private final Path  rainPath  = new Path();
+    private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint snowLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int snowCap = -1;  // index of the snow scale, -1 without snow
     private final Path  windPath  = new Path();
     private final Path  rhPath    = new Path();
     private final Path  shadePath = new Path();
@@ -115,6 +125,7 @@ public class MeteographView extends View {
 
         cloudPaint.setColor(COLOR_CLOUD); cloudPaint.setStyle(Paint.Style.FILL);
         sunPaint.setColor(COLOR_SUN);     sunPaint.setStyle(Paint.Style.FILL);
+        snowPaint.setColor(ContextCompat.getColor(context, R.color.snow));
         rainPaint.setColor(COLOR_RAIN_FILL); rainPaint.setStyle(Paint.Style.FILL);
 
         windPaint.setColor(COLOR_WIND);
@@ -146,6 +157,8 @@ public class MeteographView extends View {
 
         rainLabelPaint.setColor(COLOR_RAIN_LABEL);
         rainLabelPaint.setTextSize(8f * dp);
+        snowLabelPaint.setColor(ContextCompat.getColor(context, R.color.snowText));
+        snowLabelPaint.setTextSize(8f * dp);
 
         windLabelPaint.setColor(COLOR_WIND);
         windLabelPaint.setTextSize(8f * dp);
@@ -246,6 +259,10 @@ public class MeteographView extends View {
         for (HourlyForecast f : allForecasts) {
             if (f.getForecastTime() >= cutoff) plotForecasts.add(f);
         }
+        float maxSnow = 0;
+        for (HourlyForecast f : plotForecasts) maxSnow = Math.max(maxSnow, f.getSnowfall());
+        snowCap = maxSnow == 0 ? -1 : 0;
+        while (snowCap >= 0 && snowCap < SNOW_CAPS_MM.length - 1 && maxSnow > SNOW_CAPS_MM[snowCap]) snowCap++;
         yesterdayTemp = new float[plotForecasts.size()];
         Arrays.fill(yesterdayTemp, Float.NaN);
         for (int i = 0; i < plotForecasts.size(); i++) {
@@ -389,15 +406,13 @@ public class MeteographView extends View {
 
     private void drawPanel1Data(Canvas canvas, float[] xs, int N) {
         float panelH = p1Bot - p1Top;
-        rainPath.reset();
-        rainPath.moveTo(xs[0], p1Bot);
-        for (int i = 0; i < N; i++) {
-            float rain  = Math.min(plotForecasts.get(i).getPrecipitation(), RAIN_CAP_MM);
-            rainPath.lineTo(xs[i], p1Bot - (rain / RAIN_CAP_MM) * panelH);
+        float[] amounts = new float[N];
+        if (snowCap >= 0) {
+            for (int i = 0; i < N; i++) amounts[i] = plotForecasts.get(i).getSnowfall() / SNOW_CAPS_MM[snowCap];
+            drawAmounts(canvas, xs, amounts, panelH, snowPaint);
         }
-        rainPath.lineTo(xs[N - 1], p1Bot);
-        rainPath.close();
-        canvas.drawPath(rainPath, rainPaint);
+        for (int i = 0; i < N; i++) amounts[i] = plotForecasts.get(i).getRain() / RAIN_CAP_MM;
+        drawAmounts(canvas, xs, amounts, panelH, rainPaint);
 
         windPath.reset();
         for (int i = 0; i < N; i++) {
@@ -416,6 +431,16 @@ public class MeteographView extends View {
             else        rhPath.lineTo(xs[i], rhY);
         }
         canvas.drawPath(rhPath, rhPaint);
+    }
+
+    /** Filled area, 1 is the full height */
+    private void drawAmounts(Canvas canvas, float[] xs, float[] amounts, float panelH, Paint paint) {
+        rainPath.reset();
+        rainPath.moveTo(xs[0], p1Bot);
+        for (int i = 0; i < xs.length; i++) rainPath.lineTo(xs[i], p1Bot - Math.min(amounts[i], 1f) * panelH);
+        rainPath.lineTo(xs[xs.length - 1], p1Bot);
+        rainPath.close();
+        canvas.drawPath(rainPath, paint);
     }
 
     private void drawDayLabels(Canvas canvas, float[] xs, int N) {
@@ -622,6 +647,13 @@ public class MeteographView extends View {
         drawLabelWithBg(canvas, rhLabel, xRhRight,   y, rhTxt,          Paint.Align.RIGHT);
         drawLabelWithBg(canvas, windMax, xWindRight, y, windLabelPaint, Paint.Align.RIGHT);
         drawLabelWithBg(canvas, rainMax, xRainRight, y, rainLabelPaint, Paint.Align.RIGHT);
+        if (snowCap >= 0) {
+            String snowMax = "❄\uFE0E " + (useMetric ? SNOW_CAP_LABELS : SNOW_CAP_LABELS_INCH)[snowCap];
+            int background = bgPaint.getColor();
+            bgPaint.setColor(snowPaint.getColor());  // same color as the area
+            drawLabelWithBg(canvas, snowMax, xRainRight - wRain - gap, y, snowLabelPaint, Paint.Align.RIGHT);
+            bgPaint.setColor(background);
+        }
 
         // Min labels: rain bottom-left, wind bottom-right
         drawLabelWithBg(canvas, "0", plotLeft  + pad, p1Bot - pad, rainLabelPaint, Paint.Align.LEFT);

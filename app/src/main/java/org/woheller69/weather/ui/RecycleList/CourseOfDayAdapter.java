@@ -133,10 +133,12 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
         holder.wind_speed.setBackground(StringFormatUtils.colorWindSpeed(context, courseOfDayList.get(position).getWindSpeed()));
         holder.wind_direction.setRotation(courseOfDayList.get(position).getWindDirection());
 
-        if (courseOfDayList.get(position).getPrecipitation() == 0)
-            holder.precipitation.setText("-");
-        else
-            holder.precipitation.setText(StringFormatUtils.formatPrecipitation(context, courseOfDayList.get(position).getPrecipitation()));
+        float rain = courseOfDayList.get(position).getRain();
+        float snowfall = courseOfDayList.get(position).getSnowfall();
+        holder.precipitation.setText(rain == 0 ? "-" : StringFormatUtils.formatPrecipitation(context, rain));
+        holder.precipitation.setVisibility(rain == 0 && snowfall > 0 ? View.GONE : View.VISIBLE);
+        holder.snowfall.setText(String.format("❄\uFE0E\u200A%s", StringFormatUtils.formatPrecipitation(context, snowfall)));
+        holder.snowfall.setVisibility(snowfall > 0 ? View.VISIBLE : View.GONE);
     }
 
     public void setScrubTime(long localTime) {
@@ -181,6 +183,7 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
         TextView humidity;
         TextView pressure;
         TextView precipitation;
+        TextView snowfall;
         TextView wind_speed;
         ImageView wind_direction;
         ImageView windicon;
@@ -195,6 +198,7 @@ public class CourseOfDayAdapter extends RecyclerView.Adapter<CourseOfDayAdapter.
             humidity = itemView.findViewById(R.id.course_of_day_humidity);
             pressure = itemView.findViewById(R.id.course_of_day_pressure);
             precipitation = itemView.findViewById(R.id.course_of_day_precipitation);
+            snowfall = itemView.findViewById(R.id.course_of_day_snowfall);
             wind_speed = itemView.findViewById(R.id.course_of_day_wind_speed);
             wind_direction = itemView.findViewById(R.id.course_of_day_wind_direction);
             windicon = itemView.findViewById(R.id.course_of_day_wind_icon);

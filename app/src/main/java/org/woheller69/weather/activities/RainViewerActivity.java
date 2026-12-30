@@ -44,7 +44,6 @@ import org.osmdroid.events.ScrollEvent;
 import org.osmdroid.events.ZoomEvent;
 import org.osmdroid.tileprovider.tilesource.ITileSource;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
-import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
@@ -53,6 +52,7 @@ import org.osmdroid.views.overlay.TilesOverlay;
 import org.woheller69.weather.R;
 import org.woheller69.weather.http.ApiLimit;
 import org.woheller69.weather.http.MapTiles;
+import org.woheller69.weather.rainmap.RadarTileSource;
 import org.woheller69.weather.ui.Help.StringFormatUtils;
 import org.woheller69.weather.ui.util.ThemeUtils;
 import org.woheller69.weather.ui.util.TilesOverlayEntry;
@@ -363,7 +363,7 @@ public class RainViewerActivity extends AppCompatActivity {
             }
         }
 
-        final ITileSource RainViewerTileSource = new XYTileSource("R"+ time, 1, rainViewerMaxZoom, 256, "/2/1_1.png", new String[]{host+radarFrames.getJSONObject(position).getString("path")+"/256/"});
+        final ITileSource RainViewerTileSource = new RadarTileSource(time, rainViewerMaxZoom, host + radarFrames.getJSONObject(position).getString("path"));
         final MapTiles rainViewerTileProvider = new MapTiles(this, RainViewerTileSource);
         rainViewerTileProvider.getTileRequestCompleteHandlers().add(mapView.getTileRequestCompleteHandler());
         rainViewerTileProvider.getTileRequestCompleteHandlers().add(mapView2.getTileRequestCompleteHandler());

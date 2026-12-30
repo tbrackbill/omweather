@@ -18,7 +18,7 @@ import java.util.List;
  */
 public class SQLiteHelper extends SQLiteOpenHelper {
 
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
     private Context context;
 
     private List<City> allCities = new ArrayList<>();
@@ -68,6 +68,8 @@ public class SQLiteHelper extends SQLiteOpenHelper {
     private static final String FORECAST_COLUMN_WIND_DIRECTION = "wind_direction";
     private static final String FORECAST_COLUMN_UV_INDEX = "uv_index";
     private static final String FORECAST_COLUMN_CLOUD_COVER = "cloud_cover";
+    private static final String FORECAST_COLUMN_SNOWFALL = "snowfall";
+    private static final String FORECAST_COLUMN_RAIN = "rain";
 
     //Names of columns in TABLE_WEEKFORECAST
     private static final String WEEKFORECAST_ID = "forecast_id";
@@ -152,7 +154,9 @@ public class SQLiteHelper extends SQLiteOpenHelper {
             FORECAST_COLUMN_WIND_SPEED + " REAL," +
             FORECAST_COLUMN_WIND_DIRECTION + " REAL, " +
             FORECAST_COLUMN_UV_INDEX + " REAL, " +
-            FORECAST_COLUMN_CLOUD_COVER + " REAL DEFAULT -1)";
+            FORECAST_COLUMN_CLOUD_COVER + " REAL DEFAULT -1, " +
+            FORECAST_COLUMN_SNOWFALL + " REAL DEFAULT 0, " +
+            FORECAST_COLUMN_RAIN + " REAL DEFAULT -1)";
 
     private static final String CREATE_TABLE_WEEKFORECASTS = "CREATE TABLE " + TABLE_WEEKFORECAST +
             "(" +
@@ -217,6 +221,9 @@ public class SQLiteHelper extends SQLiteOpenHelper {
                 db.execSQL("ALTER TABLE " + TABLE_HOURLY_FORECAST+" ADD COLUMN " + FORECAST_COLUMN_UV_INDEX + " REAL DEFAULT -1");
             case 4:
                 db.execSQL("ALTER TABLE " + TABLE_HOURLY_FORECAST+" ADD COLUMN " + FORECAST_COLUMN_CLOUD_COVER + " REAL DEFAULT -1");
+            case 5:
+                db.execSQL("ALTER TABLE " + TABLE_HOURLY_FORECAST+" ADD COLUMN " + FORECAST_COLUMN_SNOWFALL + " REAL DEFAULT 0");
+                db.execSQL("ALTER TABLE " + TABLE_HOURLY_FORECAST+" ADD COLUMN " + FORECAST_COLUMN_RAIN + " REAL DEFAULT -1");
         }
     }
 
@@ -469,6 +476,8 @@ public class SQLiteHelper extends SQLiteOpenHelper {
             values.put(FORECAST_COLUMN_WIND_DIRECTION, hourlyForecast.getWindDirection());
             values.put(FORECAST_COLUMN_UV_INDEX, hourlyForecast.getUvIndex());
             values.put(FORECAST_COLUMN_CLOUD_COVER, hourlyForecast.getCloudCover());
+            values.put(FORECAST_COLUMN_SNOWFALL, hourlyForecast.getSnowfall());
+            values.put(FORECAST_COLUMN_RAIN, hourlyForecast.getRain());
             database.insert(TABLE_HOURLY_FORECAST, null, values);
         }
         database.close();
@@ -498,7 +507,9 @@ public class SQLiteHelper extends SQLiteOpenHelper {
                         FORECAST_COLUMN_WIND_SPEED,
                         FORECAST_COLUMN_WIND_DIRECTION,
                         FORECAST_COLUMN_UV_INDEX,
-                        FORECAST_COLUMN_CLOUD_COVER}
+                        FORECAST_COLUMN_CLOUD_COVER,
+                        FORECAST_COLUMN_SNOWFALL,
+                        FORECAST_COLUMN_RAIN}
                 , FORECAST_CITY_ID + "=?",
                 new String[]{String.valueOf(cityId)}, null, null, null, null);
 
@@ -521,6 +532,8 @@ public class SQLiteHelper extends SQLiteOpenHelper {
                 hourlyForecast.setWindDirection(Float.parseFloat(cursor.getString(10)));
                 hourlyForecast.setUvIndex(Float.parseFloat(cursor.getString(11)));
                 hourlyForecast.setCloudCover(Float.parseFloat(cursor.getString(12)));
+                hourlyForecast.setSnowfall(cursor.getFloat(13));
+                hourlyForecast.setRain(cursor.getFloat(14));
                 list.add(hourlyForecast);
             } while (cursor.moveToNext());
 

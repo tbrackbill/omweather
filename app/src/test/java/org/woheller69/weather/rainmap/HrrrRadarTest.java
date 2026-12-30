@@ -36,7 +36,7 @@ public class HrrrRadarTest {
         assertEquals(5, radar.right, 1e-9);
         assertEquals(3.5, radar.top, 1e-9);
         assertEquals(-3.5, radar.bottom, 1e-9);
-        assertTrue(radar.imageUrl(60).contains("refd_0060"));
+        assertTrue(radar.imageUrl(60).contains("refp_0060"));
         assertTrue(radar.imageUrl(60).contains("WIDTH=500&HEIGHT=350"));
     }
 

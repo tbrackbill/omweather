@@ -10,15 +10,13 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.Region;
 
-import androidx.core.graphics.ColorUtils;
-
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.util.TileSystem;
 import org.osmdroid.views.Projection;
 import org.osmdroid.views.overlay.Overlay;
 
 /**
- * Draws the rain of one point in time as a smoothed bitmap stretched over the map.
+ * Draws rain and snow of one point in time as a smoothed bitmap stretched over the map.
  * Where a simulated radar image is available for that time, it is shown instead.
  */
 class RainOverlay extends Overlay {
@@ -26,15 +24,19 @@ class RainOverlay extends Overlay {
     private static final int SCALE = 8;  // bitmap pixels per grid cell
     private static final int WIDTH = (RainForecast.COLS - 1) * SCALE + 1;
     private static final int HEIGHT = (RainForecast.ROWS - 1) * SCALE + 1;
-    private static final float[] LIMITS = {0.1f, 0.3f, 0.7f, 1.5f, 3f, 6f, 12f};  // mm/h
-    private static final int[] COLORS = {0x609AD4FF, 0x8058A8F5, 0xA01F6FE0, 0xA020A040, 0xB0F0D020, 0xB0F08020, 0xC0E01530};
+    private static final float MIN_RATE = 0.1f;  // mm/h
+    private static final float MAX_RATE = 25;
     private static final int STEPS_PER_MM = 20;
-    private static final int[] PALETTE = createPalette();
+    private static final int[] RAIN = createPalette(false);
+    private static final int[] SNOW = createPalette(true);
     private static final float[] WEIGHTS = createWeights();
 
     private final Bitmap bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
     private final int[] pixels = new int[WIDTH * HEIGHT];
+    private final float[] amounts = new float[WIDTH * HEIGHT];
+    private final float[] snowAmounts = new float[WIDTH * HEIGHT];
     private final float[] grid = new float[RainForecast.COLS * RainForecast.ROWS];
+    private final float[] snowGrid = new float[RainForecast.COLS * RainForecast.ROWS];
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Point center = new Point();
     private final Rect target = new Rect();
@@ -68,7 +70,7 @@ class RainOverlay extends Overlay {
 
     /** Returns false if there is no rain data for this time. */
     boolean setTime(long time) {
-        visible = forecast != null && forecast.getGrid(time, grid);
+        visible = forecast != null && forecast.getGrid(time, grid, snowGrid);
         dirty = visible;
         long hour = time / HrrrRadar.HOUR * HrrrRadar.HOUR;
         motion = radar == null ? null : radar.getMotion(hour);
@@ -82,16 +84,13 @@ class RainOverlay extends Overlay {
         return visible || radarFrame != null;
     }
 
-    /** Colors for precipitation in steps of 1/STEPS_PER_MM mm/h, blended between the limits */
-    private static int[] createPalette() {
-        int[] palette = new int[(int) (LIMITS[LIMITS.length - 1] * STEPS_PER_MM) + 1];
-        for (int i = 0; i < palette.length; i++) {
-            float mm = i / (float) STEPS_PER_MM;
-            int k = 0;
-            while (k < LIMITS.length && LIMITS[k] <= mm) k++;
-            if (k == 0) palette[i] = 0;
-            else if (k == LIMITS.length) palette[i] = COLORS[k - 1];
-            else palette[i] = ColorUtils.blendARGB(COLORS[k - 1], COLORS[k], (mm - LIMITS[k - 1]) / (LIMITS[k] - LIMITS[k - 1]));
+    /** Colors for precipitation in steps of 1/STEPS_PER_MM mm/h, weak precipitation is more transparent */
+    private static int[] createPalette(boolean snow) {
+        int[] palette = new int[(int) (MAX_RATE * STEPS_PER_MM) + 1];
+        for (int i = (int) (MIN_RATE * STEPS_PER_MM); i < palette.length; i++) {
+            float dbz = PrecipitationColors.toDbz(i / (float) STEPS_PER_MM);
+            int alpha = Math.round(Math.max(0x80, Math.min(0xC0, 0x80 + (dbz - 7) * 2)));
+            palette[i] = alpha << 24 | PrecipitationColors.get(dbz, snow);
         }
         return palette;
     }
@@ -107,8 +106,40 @@ class RainOverlay extends Overlay {
     }
 
     private void render() {
+        renderPrecipitation();
+        for (float amount : snowGrid) {
+            if (amount > 0) {
+                renderSnow();
+                break;
+            }
+        }
+        bitmap.setPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT);
+    }
+
+    /** Everything as rain. */
+    private void renderPrecipitation() {
+        final int last = RAIN.length - 1;
+        interpolate(grid, amounts);
+        for (int i = 0; i < pixels.length; i++) {
+            int step = (int) (amounts[i] * STEPS_PER_MM);
+            pixels[i] = RAIN[step < last ? step : last];
+        }
+    }
+
+    /** Changes the color where at least half of the precipitation is snow */
+    private void renderSnow() {
+        final int last = SNOW.length - 1;
+        interpolate(snowGrid, snowAmounts);
+        for (int i = 0; i < pixels.length; i++) {
+            if (snowAmounts[i] == 0 || snowAmounts[i] * 2 < amounts[i]) continue;
+            int step = (int) (amounts[i] * STEPS_PER_MM);
+            pixels[i] = SNOW[step < last ? step : last];
+        }
+    }
+
+    /** From grid points to pixels */
+    private static void interpolate(float[] grid, float[] result) {
         final int cols = RainForecast.COLS;
-        final int last = PALETTE.length - 1;
         int p = 0;
         for (int y = 0; y < HEIGHT; y++) {
             int row = Math.min(y / SCALE, RainForecast.ROWS - 2);
@@ -118,15 +149,11 @@ class RainOverlay extends Overlay {
             for (int col = 0; col < cols - 1; col++) {
                 i++;
                 float right = grid[i] + (grid[i + cols] - grid[i]) * fy;
-                for (int x = 0; x < SCALE; x++) {
-                    int step = (int) ((left + (right - left) * WEIGHTS[x]) * STEPS_PER_MM);
-                    pixels[p++] = PALETTE[step < last ? step : last];
-                }
+                for (int x = 0; x < SCALE; x++) result[p++] = left + (right - left) * WEIGHTS[x];
                 left = right;
             }
-            pixels[p++] = PALETTE[Math.min((int) (left * STEPS_PER_MM), last)];
+            result[p++] = left;
         }
-        bitmap.setPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT);
     }
 
     @Override
