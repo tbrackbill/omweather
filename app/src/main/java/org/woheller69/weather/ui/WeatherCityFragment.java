@@ -4,12 +4,9 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -19,23 +16,16 @@ import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.volley.DefaultRetryPolicy;
-import com.android.volley.Request;
-import com.android.volley.RequestQueue;
-import com.android.volley.toolbox.JsonObjectRequest;
-import com.android.volley.toolbox.Volley;
-
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.woheller69.weather.R;
 import org.woheller69.weather.activities.ForecastCityActivity;
-import org.woheller69.weather.database.CityToWatch;
 import org.woheller69.weather.database.CurrentWeatherData;
 import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.database.SQLiteHelper;
 import org.woheller69.weather.database.WeekForecast;
 import org.woheller69.weather.preferences.AppPreferencesManager;
+import org.woheller69.weather.rainmap.HourlyStripCursor;
+import org.woheller69.weather.rainmap.RainMapPanel;
+import org.woheller69.weather.rainmap.ScrubTime;
 import org.woheller69.weather.ui.RecycleList.CourseOfDayAdapter;
 import org.woheller69.weather.ui.RecycleList.OnSwipeDownListener;
 import org.woheller69.weather.ui.updater.IUpdateableCityUI;
@@ -43,20 +33,16 @@ import org.woheller69.weather.ui.updater.ViewUpdater;
 import org.woheller69.weather.ui.viewPager.WeatherPagerAdapter;
 import org.woheller69.weather.ui.views.MeteographView;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
-import java.util.TimeZone;
 
 public class WeatherCityFragment extends Fragment implements IUpdateableCityUI {
 
     private int mCityId = -1;
 
     private MeteographView mMeteographView;
-    private WebView        mRadarWebView;
-    private TextView       mRadarTime;
+    private RainMapPanel   mRainMap;
+    private HourlyStripCursor mHourlyCursor;
     private RecyclerView   mDayRecycler;
     private TextView       mDayHeader;
 
@@ -65,7 +51,7 @@ public class WeatherCityFragment extends Fragment implements IUpdateableCityUI {
     private boolean mFahrenheit = false;
     private boolean mUseMetric  = true;
 
-    private boolean mWebViewLoaded = false;
+    private final Runnable mScrubListener = this::showScrubTime;
 
     public static WeatherCityFragment newInstance(Bundle args) {
         WeatherCityFragment f = new WeatherCityFragment();
@@ -85,26 +71,20 @@ public class WeatherCityFragment extends Fragment implements IUpdateableCityUI {
         super.onDetach();
     }
 
-    @SuppressLint({"ClickableViewAccessibility", "SetJavaScriptEnabled"})
+    @SuppressLint({"ClickableViewAccessibility"})
     @Override
     public View onCreateView(LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         final View v = inflater.inflate(R.layout.fragment_weather_forecast_city_overview, container, false);
 
         mMeteographView = v.findViewById(R.id.meteograph_view);
-        mRadarWebView   = v.findViewById(R.id.card_radar_map);
-        mRadarTime      = v.findViewById(R.id.card_radar_time);
+        mRainMap        = v.findViewById(R.id.rain_map_panel);
         mDayRecycler    = v.findViewById(R.id.recycler_view_course_day);
         mDayHeader      = v.findViewById(R.id.recycler_view_header);
 
-        WebSettings ws = mRadarWebView.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
-        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        mRadarWebView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
-
         mDayRecycler.setLayoutManager(
                 new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
+        mHourlyCursor = new HourlyStripCursor(mDayRecycler);
 
         v.setOnTouchListener(new OnSwipeDownListener(getContext()) {
             public void onSwipeDown() {
@@ -138,8 +118,35 @@ public class WeatherCityFragment extends Fragment implements IUpdateableCityUI {
 
         setupHourlyAdapter(mAllHourly);
 
-        CityToWatch city = db.getCityToWatch(mCityId);
-        if (city != null) fetchRadar(city);
+        if (isResumed()) mRainMap.showCity(mCityId);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        mRainMap.onResume();
+        mRainMap.showCity(mCityId);  // only here, so nothing is downloaded for cities that are not on screen
+        ScrubTime.addListener(mScrubListener);
+        showScrubTime();
+    }
+
+    @Override
+    public void onPause() {
+        ScrubTime.removeListener(mScrubListener);
+        mRainMap.onPause();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroyView() {
+        mRainMap.onDestroy();
+        super.onDestroyView();
+    }
+
+    /** Meteograph and hourly strip follow the time selected on the rain map */
+    private void showScrubTime() {
+        mMeteographView.setCursorTime(ScrubTime.get());
+        mHourlyCursor.showTime(mTzOffsetMs);
     }
 
     private void setupHourlyAdapter(List<HourlyForecast> allHourly) {
@@ -150,58 +157,10 @@ public class WeatherCityFragment extends Fragment implements IUpdateableCityUI {
             if (f.getForecastTime() >= cutoff) current.add(f);
         }
         CourseOfDayAdapter adapter = new CourseOfDayAdapter(current, getContext(), mDayHeader, mDayRecycler);
+        mHourlyCursor.setHours(current);
         mDayRecycler.setAdapter(adapter);
         mDayRecycler.setFocusable(false);
-    }
-
-    private void fetchRadar(CityToWatch city) {
-        if (getContext() == null || mRadarWebView == null) return;
-
-        double lat = city.getLatitude();
-        double lon = city.getLongitude();
-
-        if (!mWebViewLoaded) {
-            mWebViewLoaded = true;
-            String url = "file:///android_asset/radar.html?lat=" + lat + "&lon=" + lon;
-            mRadarWebView.loadUrl(url);
-            Log.d("RadarCard", "WebView loading " + url);
-        }
-
-        RequestQueue queue = Volley.newRequestQueue(getContext());
-        JsonObjectRequest req = new JsonObjectRequest(
-                Request.Method.GET,
-                "https://api.rainviewer.com/public/weather-maps.json",
-                null,
-                response -> {
-                    try {
-                        JSONObject radar = response.getJSONObject("radar");
-                        JSONArray past   = radar.getJSONArray("past");
-                        if (past.length() == 0) return;
-                        JSONObject latest = past.getJSONObject(past.length() - 1);
-                        String path = latest.getString("path");
-                        long   time = latest.getLong("time");
-
-                        String tileUrl = "https://tilecache.rainviewer.com" + path
-                                + "/256/{z}/{x}/{y}/2/1_1.png";
-
-                        mRadarWebView.evaluateJavascript(
-                                "setRadarTiles('" + tileUrl + "')", null);
-
-                        if (mRadarTime != null) {
-                            SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-                            sdf.setTimeZone(TimeZone.getDefault());
-                            mRadarTime.setText(sdf.format(new Date(time * 1000L)));
-                        }
-                        Log.d("RadarCard", "radar tiles injected: " + tileUrl);
-                    } catch (JSONException e) {
-                        Log.e("RadarCard", "JSON parse error", e);
-                    }
-                },
-                error -> Log.e("RadarCard", "Rainviewer API error: " + error));
-
-        req.setRetryPolicy(new DefaultRetryPolicy(10000, 1,
-                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT));
-        queue.add(req);
+        mDayRecycler.post(this::showScrubTime);
     }
 
     @Override

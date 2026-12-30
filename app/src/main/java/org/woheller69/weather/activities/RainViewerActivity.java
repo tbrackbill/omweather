@@ -380,7 +380,7 @@ public class RainViewerActivity extends AppCompatActivity {
     }
 
     @NonNull
-    private static ColorMatrixColorFilter getNightMatrix() {
+    public static ColorMatrixColorFilter getNightMatrix() {
         ColorMatrix colorMatrix = new ColorMatrix(new float[]{
                  1.36f, -2.15f, -0.22f, 0, 255,
                 -0.64f, -0.14f, -0.22f, 0, 255,

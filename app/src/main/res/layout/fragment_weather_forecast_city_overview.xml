@@ -50,8 +50,8 @@
             android:orientation="vertical"
             android:background="@color/cardBackground">
 
-            <WebView
-                android:id="@+id/card_radar_map"
+            <org.woheller69.weather.rainmap.RainMapPanel
+                android:id="@+id/rain_map_panel"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
@@ -62,7 +62,7 @@
                 android:gravity="end"
                 android:paddingEnd="4dp"
                 android:paddingBottom="1dp"
-                android:text="© OpenStreetMap contributors | © RainViewer"
+                android:text="© OpenStreetMap contributors | © RainViewer | Forecast: Open-Meteo.com, IEM (HRRR)"
                 android:textColor="@color/middlegrey"
                 android:textSize="8sp" />
 

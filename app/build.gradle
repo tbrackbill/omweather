@@ -20,6 +20,7 @@ android {
         applicationId "org.woheller69.omweather"
         minSdk 21
         targetSdk 35
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         versionCode 57
         versionName "4.6.11"
 
@@ -49,4 +50,8 @@ dependencies {
     implementation 'net.lingala.zip4j:zip4j:2.9.1'
     implementation 'androidx.work:work-runtime:2.10.2'
     implementation 'com.github.woheller69:FreeDroidWarn:V1.+'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }

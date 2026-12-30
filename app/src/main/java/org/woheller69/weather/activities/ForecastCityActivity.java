@@ -40,6 +40,7 @@ import org.woheller69.weather.database.CurrentWeatherData;
 import org.woheller69.weather.database.HourlyForecast;
 import org.woheller69.weather.database.SQLiteHelper;
 import org.woheller69.weather.database.WeekForecast;
+import org.woheller69.weather.rainmap.RainPrefetchWorker;
 import org.woheller69.weather.ui.updater.IUpdateableCityUI;
 import org.woheller69.weather.ui.updater.ViewUpdater;
 import org.woheller69.weather.ui.util.ThemeUtils;
@@ -109,6 +110,7 @@ public class ForecastCityActivity extends NavigationActivity implements IUpdatea
         setContentView(R.layout.activity_forecast_city);
         ThemeUtils.setStatusBarAppearance(this);
         initResources();
+        RainPrefetchWorker.schedule(this);
 
         viewPager2.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override

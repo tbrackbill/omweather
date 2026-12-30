@@ -135,4 +135,7 @@
     <string name="toast_delete">Please delete file and try again</string>
     <string name="restore_database_message">Restore Data from Documents folder. Open folder \'Documents\' and select Cirrus.zip if needed!</string>
     <string name="settings_show_hourly_uv_index">Show hourly UV index</string>
+    <string name="rain_map_unavailable">no rain data</string>
+    <string name="rain_map_now">Back to current time</string>
+    <string name="rain_map_radar">Radar</string>
 </resources>
